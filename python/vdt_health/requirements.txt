@@ -1,0 +1,2 @@
+# vdt_health_check.py runtime dependency
+paramiko>=3.0
