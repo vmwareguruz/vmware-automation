@@ -1,0 +1,60 @@
+{
+  "_comment": "Shared config for vdt_health_check.py (Python) and Invoke-VDTHealthCheck.ps1 (PowerShell). Copy to vdt_health_config.json and edit. Do NOT commit real secrets.",
+
+  "source": "config",
+  "report_dir": "./reports",
+  "max_workers": 5,
+  "warnings_fail_overall": false,
+  "cert_category_hints": ["certificate", "cert"],
+
+  "vcenters": [
+    "vcsa01.corp.example.com",
+    "vcsa02.corp.example.com"
+  ],
+
+  "vrops": {
+    "_comment": "Used only when source = vrops. Enumerates VirtualCenter resources.",
+    "server": "https://vrops.corp.example.com",
+    "auth_source": "local",
+    "verify_ssl": true,
+    "cyberark_object": "VROPS-readonly",
+    "username": "",
+    "password": ""
+  },
+
+  "cyberark": {
+    "_comment": "CyberArk Central Credential Provider (CCP/AIM). Object templates support {vcenter} and {short}.",
+    "base_url": "https://ccp.corp.example.com",
+    "app_id": "VDT-HealthCheck",
+    "safe": "VMware-Appliances",
+    "object_template": "VCSA-{short}-root",
+    "sso_object_template": "VCSA-{short}-sso",
+    "default_username": "root",
+    "verify_ssl": true,
+    "client_cert": "",
+    "client_key": "",
+    "timeout": 15
+  },
+
+  "remote": {
+    "_comment": "Appliance-side execution settings.",
+    "vdt_dir": "/tmp/vdt/vdt-2.3.0_05-04-2026",
+    "vdt_entrypoint": "vdt.py",
+    "product": "vcenter",
+    "python": "python",
+    "json_dir": "/var/log/vmware/vdt/json",
+    "txt_dir": "/var/log/vmware/vdt/reports",
+    "ssh_port": 22,
+    "ssh_timeout": 30,
+    "run_timeout": 1800
+  },
+
+  "vdt_package": "",
+
+  "slack": {
+    "_comment": "bot_token is best supplied via the SLACK_BOT_TOKEN env var instead of here.",
+    "bot_token": "",
+    "channel": "C0123456789",
+    "title": "vCenter VDT Health Check"
+  }
+}
