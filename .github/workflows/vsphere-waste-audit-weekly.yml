@@ -1,0 +1,82 @@
+name: vsphere-waste-audit-weekly
+
+# Read-only weekly waste audit across the vCenter fleet, published to Slack.
+# audit mode only — remediate is forbidden under CI by the tool itself.
+#
+# Required repository secrets:
+#   CYBERARK_BASE_URL, CYBERARK_APP_ID
+#   CYBERARK_CLIENT_CERT / CYBERARK_CLIENT_KEY  (optional, for CCP mutual TLS)
+#   SLACK_BOT_TOKEN  (xoxb-..., chat:write)
+#
+# Runner must reach each vCenter (443) and the CyberArk CCP endpoint; use a
+# self-hosted runner inside the management network if needed.
+
+on:
+  schedule:
+    - cron: "0 7 * * 1"     # Mondays 07:00 UTC
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vsphere-waste-audit
+  cancel-in-progress: false
+
+jobs:
+  waste-audit:
+    runs-on: [self-hosted, vmware-mgmt]
+    timeout-minutes: 90
+    env:
+      SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install -r python/vsphere_waste/requirements.txt
+
+      - name: Render config from secrets
+        run: |
+          python - <<'PY'
+          import json, os
+          cfg = json.load(open("python/vsphere_waste/vsphere_waste_config.json"))
+          cfg["cyberark"]["base_url"]    = os.environ["CYBERARK_BASE_URL"]
+          cfg["cyberark"]["app_id"]      = os.environ["CYBERARK_APP_ID"]
+          cfg["cyberark"]["client_cert"] = os.environ.get("CYBERARK_CLIENT_CERT_PATH", "")
+          cfg["cyberark"]["client_key"]  = os.environ.get("CYBERARK_CLIENT_KEY_PATH", "")
+          json.dump(cfg, open("runtime_config.json", "w"), indent=2)
+          print("rendered runtime_config.json")
+          PY
+        env:
+          CYBERARK_BASE_URL: ${{ secrets.CYBERARK_BASE_URL }}
+          CYBERARK_APP_ID: ${{ secrets.CYBERARK_APP_ID }}
+
+      - name: Write CyberArk client certificate (optional)
+        if: ${{ secrets.CYBERARK_CLIENT_CERT != '' }}
+        run: |
+          echo "${{ secrets.CYBERARK_CLIENT_CERT }}" > /tmp/ccp_cert.pem
+          echo "${{ secrets.CYBERARK_CLIENT_KEY }}"  > /tmp/ccp_key.pem
+          echo "CYBERARK_CLIENT_CERT_PATH=/tmp/ccp_cert.pem" >> "$GITHUB_ENV"
+          echo "CYBERARK_CLIENT_KEY_PATH=/tmp/ccp_key.pem"   >> "$GITHUB_ENV"
+
+      - name: Run waste audit (read-only)
+        run: |
+          python python/vsphere_waste/vsphere_waste_audit.py \
+            --mode audit \
+            --config runtime_config.json \
+            --ci \
+            --log-level INFO
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: waste-reports-${{ github.run_id }}
+          path: reports/
+          retention-days: 90

@@ -1,0 +1,2 @@
+# vsphere_waste_audit.py dependencies
+pyvmomi>=8.0.0.1
