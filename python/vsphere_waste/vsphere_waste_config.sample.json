@@ -1,0 +1,47 @@
+{
+  "_comment": "Config for vsphere_waste_audit.py / Invoke-VsphereWasteAudit.ps1. Copy to vsphere_waste_config.json and edit. No real secrets in git. vSAN and vVol datastores are OUT OF SCOPE and skipped for orphan detection. VM idle/utilisation analysis is NOT performed here (use Aria Operations).",
+
+  "report_dir": "./reports",
+  "max_workers": 4,
+  "verify_ssl": true,
+
+  "vcenters": [
+    "vcsa01.corp.example.com",
+    "vcsa02.corp.example.com"
+  ],
+
+  "categories": ["snapshot", "orphan_vmdk", "stale_vm"],
+
+  "thresholds": {
+    "_comment": "Aggressive defaults.",
+    "snapshot_age_days": 7,
+    "poweroff_age_days": 30
+  },
+
+  "exclude_name_patterns": [
+    "(?i)-dr$",
+    "(?i)^lic-",
+    "(?i)vcls"
+  ],
+  "exclude_tags": ["keep", "dr-target"],
+
+  "cyberark": {
+    "_comment": "Use a vCenter READ-ONLY SSO service account. {short}=first hostname label.",
+    "base_url": "https://ccp.corp.example.com",
+    "app_id": "vSphere-WasteAudit",
+    "safe": "VMware-vSphere-SSO",
+    "object_template": "VC-{short}-readonly",
+    "default_username": "svc-waste-ro@vsphere.local",
+    "verify_ssl": true,
+    "client_cert": "",
+    "client_key": "",
+    "timeout": 15
+  },
+
+  "slack": {
+    "_comment": "Prefer SLACK_BOT_TOKEN env var over storing the token here.",
+    "bot_token": "",
+    "channel": "C0123456789",
+    "title": "vSphere Waste Audit"
+  }
+}
